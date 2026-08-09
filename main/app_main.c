@@ -66,6 +66,7 @@
 #include "freertos/task.h"
 #include "dji_protocol_data_structures.h"
 #include "../log_config.h"
+#include "ui_oled.h"
 
 /* Forward declaration for GPS transmission task */
 static void gps_transmission_task(void *pvParameters);
@@ -158,10 +159,8 @@ void app_main(void) {
         ESP_LOGI(TAG, "GPS transmission task created (10Hz)");
     }
 
-    /* Initialize LVGL display framework
-     * Uses the existing SPI panel handle from display_init; creates
-     * its own FreeRTOS task for rendering.
-     */
+#ifndef CONFIG_BOARD_ESP32C6_SUPERMINI
+    /* Initialize LVGL display framework */
     lv_display_t *lvgl_disp = HAL_LVGL_INIT();
     if (lvgl_disp == NULL) {
         ESP_LOGE(TAG, "Failed to initialize LVGL display");
@@ -169,40 +168,34 @@ void app_main(void) {
     }
     ESP_LOGI(TAG, "LVGL display initialized");
 
-    /* Show LVGL splash screen before enabling backlight (ADR-010).
-     * Hold the LVGL lock so the render task cannot draw the default
-     * white screen before our splash is loaded.
-     */
     lvgl_port_lock(0);
     lv_obj_t *splash = ui_screen_splash_create();
     lv_screen_load(splash);
     lvgl_port_unlock();
 
-    /* Let LVGL render one frame, then turn on the backlight so the
-     * first visible frame is the splash logo on a black background. */
     vTaskDelay(pdMS_TO_TICKS(100));
     HAL_BACKLIGHT_ON();
 
     ui_layout_init(lvgl_disp);
     lvgl_icons_init();
 
-    /* Load NVS, pairing data, and start the BLE boot scan while the
-     * splash screen is still visible.  The scan runs asynchronously on
-     * the BLE stack tasks. */
     ui_early_init();
 
-    /* Keep splash screen visible for ~2 seconds total (includes the
-     * 100 ms pre-backlight wait above). */
     vTaskDelay(pdMS_TO_TICKS(1900));
 
-    /* Initialize the main UI (creates and loads the main screen) */
     ui_init();
     ESP_LOGI(TAG, "UI system initialized");
 
-    /* Destroy the splash screen now that the main UI is active */
     lvgl_port_lock(0);
     ui_screen_splash_destroy();
     lvgl_port_unlock();
+#else
+    /* Use custom lightweight OLED UI for C6 */
+    HAL_BACKLIGHT_ON(); // (No-op on OLED, but good practice)
+    ui_early_init();    // Still need to load NVS and start boot scan
+    ui_oled_init();
+    ESP_LOGI(TAG, "OLED UI system initialized");
+#endif
 
     /* System ready - log operational information for user */
     ESP_LOGI(TAG, "System ready - Icon-based UI active!");
@@ -270,7 +263,11 @@ void app_main(void) {
          */
         if (HAL_BTN_A_PRESSED()) {
             ESP_LOGI(TAG, "Button A pressed");
+#ifndef CONFIG_BOARD_ESP32C6_SUPERMINI
             ui_handle_button_a();
+#else
+            ui_oled_handle_button_a();
+#endif
             
             /* Wait for button release to prevent multiple triggers */
             while (HAL_BTN_A_PRESSED()) {
@@ -286,7 +283,11 @@ void app_main(void) {
          */
         if (HAL_BTN_B_PRESSED()) {
             ESP_LOGI(TAG, "Button B pressed");
+#ifndef CONFIG_BOARD_ESP32C6_SUPERMINI
             ui_handle_button_b();
+#else
+            ui_oled_handle_button_b();
+#endif
             
             /* Wait for button release to prevent multiple triggers */
             while (HAL_BTN_B_PRESSED()) {
@@ -302,7 +303,11 @@ void app_main(void) {
          */
         if (HAL_BTN_C_PRESSED()) {
             ESP_LOGI(TAG, "Button C pressed");
+#ifndef CONFIG_BOARD_ESP32C6_SUPERMINI
             ui_handle_button_c();
+#else
+            ui_oled_handle_button_c();
+#endif
             
             /* Wait for button release to prevent multiple triggers */
             while (HAL_BTN_C_PRESSED()) {
@@ -344,7 +349,11 @@ void app_main(void) {
          * Refresh display if any UI elements have changed
          * Uses dirty flag system for efficiency
          */
+#ifndef CONFIG_BOARD_ESP32C6_SUPERMINI
         ui_update_display();
+#else
+        ui_oled_update_display();
+#endif
         
         /*
          * PERIODIC MAIN SCREEN REFRESH

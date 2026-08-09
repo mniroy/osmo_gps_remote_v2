@@ -148,6 +148,13 @@ static inline void ui_set_visible(lv_obj_t *obj, bool visible) {
         lv_obj_add_flag(obj, LV_OBJ_FLAG_HIDDEN);
 }
 
+static inline void ui_scale_icon_if_needed(lv_obj_t *img, int32_t screen_w) {
+    if (img && screen_w <= 128) {
+        lv_obj_set_size(img, 14, 14);
+        lv_image_set_scale(img, 140); /* 24x24 -> 14x14 px */
+    }
+}
+
 /* Compute the x position for a camera block on the main screen. */
 static inline int32_t ui_cam_block_x(const ui_layout_t *L, int idx) {
     if (L->cam.count >= 3) {

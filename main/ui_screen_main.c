@@ -159,9 +159,14 @@ static void create_camera_block(int idx) {
     lv_obj_set_pos(cb->block, base_x, L->cam.y);
     lv_obj_set_size(cb->block, L->cam.w, L->cam.h);
     lv_obj_set_style_bg_color(cb->block, ui_clr_black(), 0);
-    lv_obj_set_style_bg_opa(cb->block, LV_OPA_COVER, 0);
-    lv_obj_set_style_border_color(cb->block, ui_clr_white(), 0);
-    lv_obj_set_style_border_width(cb->block, 1, 0);
+    if (L->screen_w <= 128) {
+        lv_obj_set_style_bg_opa(cb->block, LV_OPA_TRANSP, 0);
+        lv_obj_set_style_border_width(cb->block, 0, 0);
+    } else {
+        lv_obj_set_style_bg_opa(cb->block, LV_OPA_COVER, 0);
+        lv_obj_set_style_border_color(cb->block, ui_clr_white(), 0);
+        lv_obj_set_style_border_width(cb->block, 1, 0);
+    }
     lv_obj_set_style_pad_all(cb->block, 0, 0);
     lv_obj_set_scrollbar_mode(cb->block, LV_SCROLLBAR_MODE_OFF);
     lv_obj_clear_flag(cb->block, LV_OBJ_FLAG_SCROLLABLE);
@@ -179,7 +184,8 @@ static void create_camera_block(int idx) {
     cb->title = lv_label_create(cb->block);
     lv_obj_set_pos(cb->title, L->cam_detail.title_x, L->cam_detail.title_y);
     lv_obj_set_width(cb->title, L->cam_detail.title_w);
-    lv_obj_set_style_text_align(cb->title, LV_TEXT_ALIGN_CENTER, 0);
+    lv_label_set_long_mode(cb->title, LV_LABEL_LONG_CLIP);
+    lv_obj_set_style_text_align(cb->title, LV_TEXT_ALIGN_LEFT, 0);
     lv_obj_set_style_text_color(cb->title, ui_clr_white(), 0);
     lv_obj_set_style_text_font(cb->title, L->font_heading, 0);
     lv_label_set_text(cb->title, "");
@@ -209,6 +215,7 @@ static void create_camera_block(int idx) {
     cb->status_icon = lv_image_create(cb->block);
     lv_obj_set_pos(cb->status_icon, L->cam_detail.status_icon_x, L->cam_detail.status_icon_y);
     lv_image_set_src(cb->status_icon, &lvgl_bluetooth_icon);
+    ui_scale_icon_if_needed(cb->status_icon, L->screen_w);
     ui_style_img_recolor(cb->status_icon, ui_clr_white());
 
     /* Recording time label */
@@ -224,6 +231,7 @@ static void create_camera_block(int idx) {
     cb->sd_icon = lv_image_create(cb->block);
     lv_obj_set_pos(cb->sd_icon, L->cam_detail.sd_icon_x, L->cam_detail.sd_icon_y);
     lv_image_set_src(cb->sd_icon, &lvgl_sd_card_icon);
+    ui_scale_icon_if_needed(cb->sd_icon, L->screen_w);
     ui_style_img_recolor(cb->sd_icon, ui_clr_white());
 
     /* SD card capacity text */
@@ -231,12 +239,14 @@ static void create_camera_block(int idx) {
     lv_obj_set_pos(cb->sd_text, L->cam_detail.sd_text_x, L->cam_detail.sd_text_y);
     lv_obj_set_style_text_color(cb->sd_text, ui_clr_white(), 0);
     lv_obj_set_style_text_font(cb->sd_text, L->font_body, 0);
+    lv_label_set_long_mode(cb->sd_text, LV_LABEL_LONG_CLIP);
     lv_label_set_text(cb->sd_text, "");
 
     /* Battery icon */
     cb->bat_icon = lv_image_create(cb->block);
     lv_obj_set_pos(cb->bat_icon, L->cam_detail.bat_icon_x, L->cam_detail.bat_icon_y);
     lv_image_set_src(cb->bat_icon, &lvgl_battery_100_icon);
+    ui_scale_icon_if_needed(cb->bat_icon, L->screen_w);
     ui_style_img_recolor(cb->bat_icon, ui_clr_white());
 
     /* Battery percentage text */
@@ -244,6 +254,7 @@ static void create_camera_block(int idx) {
     lv_obj_set_pos(cb->bat_text, L->cam_detail.bat_text_x, L->cam_detail.bat_text_y);
     lv_obj_set_style_text_color(cb->bat_text, ui_clr_white(), 0);
     lv_obj_set_style_text_font(cb->bat_text, L->font_body, 0);
+    lv_label_set_long_mode(cb->bat_text, LV_LABEL_LONG_CLIP);
     lv_label_set_text(cb->bat_text, "");
 }
 
@@ -257,6 +268,7 @@ static void create_status_bar(void) {
     s_notification = lv_label_create(s_screen);
     lv_obj_set_pos(s_notification, L->status.notif_x, L->status.notif_y);
     lv_obj_set_width(s_notification, L->status.notif_w);
+    lv_obj_set_style_text_align(s_notification, LV_TEXT_ALIGN_CENTER, 0);
     lv_obj_set_style_text_color(s_notification, ui_clr_white(), 0);
     lv_obj_set_style_text_font(s_notification, L->font_body, 0);
     lv_label_set_long_mode(s_notification, LV_LABEL_LONG_CLIP);
@@ -265,6 +277,7 @@ static void create_status_bar(void) {
     s_gps_icon = lv_image_create(s_screen);
     lv_obj_set_pos(s_gps_icon, L->status.gps_icon_x, L->status.gps_icon_y);
     lv_image_set_src(s_gps_icon, &lvgl_gps_icon);
+    ui_scale_icon_if_needed(s_gps_icon, L->screen_w);
     ui_style_img_recolor(s_gps_icon, ui_clr_red());
 
     if (L->status.gps_text_visible) {
@@ -279,13 +292,22 @@ static void create_status_bar(void) {
 
     s_ver_label = lv_label_create(s_screen);
     if (L->screen_w <= 128) {
-        lv_obj_set_pos(s_ver_label, 88, 50);
+        lv_obj_set_pos(s_ver_label, 72, 0);
     } else {
         lv_obj_set_pos(s_ver_label, 2, 2);
     }
-    lv_obj_set_style_text_color(s_ver_label, lv_color_make(140, 140, 140), 0);
+    lv_obj_set_style_text_color(s_ver_label, lv_color_make(180, 180, 180), 0);
     lv_obj_set_style_text_font(s_ver_label, L->font_small, 0);
-    lv_label_set_text(s_ver_label, "v1.2.0");
+    lv_label_set_text(s_ver_label, "v1.2");
+
+    if (L->screen_w <= 128) {
+        lv_obj_t *sep = lv_obj_create(s_screen);
+        lv_obj_remove_style_all(sep);
+        lv_obj_set_pos(sep, 95, 0);
+        lv_obj_set_size(sep, 1, 64);
+        lv_obj_set_style_bg_color(sep, ui_clr_white(), 0);
+        lv_obj_set_style_bg_opa(sep, LV_OPA_COVER, 0);
+    }
 }
 
 /* ======================================================================
@@ -296,28 +318,42 @@ static void create_button(int idx) {
     const ui_layout_t *L = ui_layout_get();
     btn_widget_t *b = &s_btn[idx];
 
+    int y_pos = (L->screen_w <= 128) ? L->submenu_btns.col_btn_y[idx] : L->btn.y;
+    int btn_h = (L->screen_w <= 128) ? L->submenu_btns.col_btn_h[idx] : L->btn.h;
+
     b->container = lv_obj_create(s_screen);
     lv_obj_remove_style_all(b->container);
-    lv_obj_set_pos(b->container, L->btn.x[idx], L->btn.y);
-    lv_obj_set_size(b->container, L->btn.w, L->btn.h);
+    lv_obj_set_pos(b->container, L->btn.x[idx], y_pos);
+    lv_obj_set_size(b->container, L->btn.w, btn_h);
     lv_obj_set_style_pad_all(b->container, 0, 0);
     lv_obj_set_scrollbar_mode(b->container, LV_SCROLLBAR_MODE_OFF);
     lv_obj_clear_flag(b->container, LV_OBJ_FLAG_SCROLLABLE);
 
-    if (L->btn_style.compact) {
+    if (L->screen_w <= 128) {
+        lv_obj_set_style_bg_color(b->container, ui_clr_black(), 0);
+        lv_obj_set_style_bg_opa(b->container, LV_OPA_TRANSP, 0);
+    } else if (L->btn_style.compact) {
         lv_obj_set_style_bg_color(b->container, L->btn_style.bg_color[idx], 0);
+        lv_obj_set_style_bg_opa(b->container, LV_OPA_COVER, 0);
     } else {
         lv_obj_set_style_bg_color(b->container, ui_clr_black(), 0);
+        lv_obj_set_style_bg_opa(b->container, LV_OPA_COVER, 0);
     }
-    lv_obj_set_style_bg_opa(b->container, LV_OPA_COVER, 0);
 
     b->icon = lv_image_create(b->container);
     lv_obj_set_pos(b->icon, L->btn_style.icon_ofs_x, L->btn_style.icon_ofs_y);
     ui_style_img_recolor(b->icon, ui_clr_white());
     lv_obj_add_flag(b->icon, LV_OBJ_FLAG_HIDDEN);
 
-    if (!L->btn_style.compact) {
-        b->label = lv_label_create(b->container);
+    b->label = lv_label_create(b->container);
+    if (L->screen_w <= 128) {
+        lv_obj_set_pos(b->label, 0, 2);
+        lv_obj_set_width(b->label, L->btn.w);
+        lv_obj_set_style_text_align(b->label, LV_TEXT_ALIGN_CENTER, 0);
+        lv_obj_set_style_text_color(b->label, ui_clr_white(), 0);
+        lv_obj_set_style_text_font(b->label, L->font_small, 0);
+        lv_label_set_text(b->label, "");
+    } else if (!L->btn_style.compact) {
         lv_obj_set_pos(b->label, L->btn.label_ofs_x, L->btn.label_ofs_y);
         lv_obj_set_style_text_color(b->label, ui_clr_white(), 0);
         lv_obj_set_style_text_font(b->label, L->font_body, 0);
@@ -342,10 +378,8 @@ static void set_button(int idx, const lv_image_dsc_t *icon,
     btn_widget_t *b = &s_btn[idx];
     ui_set_visible(b->container, true);
 
-    if (icon) {
+    if (icon && !L->submenu_btns.column && L->screen_w > 128) {
         lv_image_set_src(b->icon, icon);
-        /* On compact (colored-square) buttons the icon sits on a bright
-         * background, so render it in black for contrast. */
         lv_color_t effective_clr = L->btn_style.compact ? ui_clr_black() : icon_clr;
         ui_style_img_recolor(b->icon, effective_clr);
         ui_set_visible(b->icon, true);
@@ -354,6 +388,18 @@ static void set_button(int idx, const lv_image_dsc_t *icon,
     }
 
     if (b->label != NULL) {
+        if (L->screen_w <= 128 && label != NULL) {
+            if (strcmp(label, "Record") == 0) label = "REC";
+            else if (strcmp(label, "Stop") == 0) label = "STOP";
+            else if (strcmp(label, "Snapsht") == 0) label = "SNAP";
+            else if (strcmp(label, "Photo") == 0) label = "FOTO";
+            else if (strcmp(label, "Connect") == 0) label = "CONN";
+            else if (strcmp(label, "Pair") == 0) label = "PAIR";
+            else if (strcmp(label, "Next") == 0) label = "NEXT";
+            else if (strcmp(label, "Options") == 0) label = "MODE";
+            else if (strcmp(label, "Wakeup") == 0) label = "WAKE";
+            else if (strcmp(label, "Sleep") == 0) label = "SLEEP";
+        }
         lv_label_set_text(b->label, label ? label : "");
     }
 }
@@ -385,11 +431,14 @@ static void update_camera_block(int idx) {
     }
     lv_obj_set_style_bg_color(cb->indicator, selected ? ui_clr_red() : ui_clr_black(), 0);
 
+    const ui_layout_t *L = ui_layout_get();
+
     /* Status icon (always visible) */
     const lv_image_dsc_t *status_ico;
     lv_color_t status_clr;
     get_status_icon_and_color(idx, st, &status_ico, &status_clr);
     lv_image_set_src(cb->status_icon, status_ico);
+    ui_scale_icon_if_needed(cb->status_icon, L->screen_w);
     ui_style_img_recolor(cb->status_icon, status_clr);
     ui_set_visible(cb->status_icon, true);
 
@@ -415,6 +464,7 @@ static void update_camera_block(int idx) {
     /* Camera mode icon + video mode text (absent on 320x170) */
     if (cb->mode_icon != NULL) {
         lv_image_set_src(cb->mode_icon, get_mode_icon(cam_mode));
+        ui_scale_icon_if_needed(cb->mode_icon, L->screen_w);
         ui_style_img_recolor(cb->mode_icon, ui_clr_white());
 
         if (st->camera_supports_new_status_push && st->mode_name[0] != '\0') {
@@ -463,6 +513,7 @@ static void update_camera_block(int idx) {
     lv_color_t bat_clr = get_battery_color(bat_pct);
     const lv_image_dsc_t *bat_ico = get_battery_lvgl_icon(bat_pct);
     lv_image_set_src(cb->bat_icon, bat_ico);
+    ui_scale_icon_if_needed(cb->bat_icon, L->screen_w);
     ui_style_img_recolor(cb->bat_icon, bat_clr);
     lv_obj_set_style_text_color(cb->bat_text, bat_clr, 0);
     lv_label_set_text_fmt(cb->bat_text, "%d%%", bat_pct);
@@ -498,8 +549,23 @@ static void update_gps(void) {
  * ====================================================================== */
 
 static void update_button_a(void) {
+    const ui_layout_t *L = ui_layout_get();
     const lv_image_dsc_t *icon = NULL;
     const char *label = "";
+
+    if (L->screen_w <= 128) {
+        bool is_recording = false;
+        for (int i = 0; i < NUM_CAMERAS; i++) {
+            if (g_camera_selection == CAMERA_SELECT_ALL || g_camera_selection == i) {
+                if (g_camera_states[i].is_connected && g_camera_states[i].is_recording) {
+                    is_recording = true;
+                    break;
+                }
+            }
+        }
+        set_button(0, is_recording ? &lvgl_pause_icon : &lvgl_record_icon, ui_clr_white(), is_recording ? "STOP" : "REC");
+        return;
+    }
 
     if (g_camera_selection == CAMERA_SELECT_ALL) {
         bool any_recording = false;
@@ -545,10 +611,22 @@ static void update_button_a(void) {
 }
 
 static void update_button_b(void) {
-    set_button(1, &lvgl_next_icon, ui_clr_white(), "Next");
+    const ui_layout_t *L = ui_layout_get();
+    if (L->screen_w <= 128) {
+        bool scanning = connect_logic_is_boot_scan_active();
+        set_button(1, &lvgl_pair_icon, ui_clr_white(), scanning ? "STOP" : "PAIR");
+    } else {
+        set_button(1, &lvgl_next_icon, ui_clr_white(), "Next");
+    }
 }
 
 static void update_button_c(void) {
+    const ui_layout_t *L = ui_layout_get();
+    if (L->screen_w <= 128) {
+        set_button(2, &lvgl_options_icon, ui_clr_white(), "QS");
+        return;
+    }
+
     const lv_image_dsc_t *icon = NULL;
     const char *label = "";
 
@@ -591,6 +669,14 @@ static void update_button_c(void) {
 }
 
 static void update_buttons(void) {
+    const ui_layout_t *L = ui_layout_get();
+    if (L->screen_w <= 128) {
+        update_button_a();
+        update_button_b();
+        update_button_c();
+        return;
+    }
+
     if (connect_logic_is_boot_scan_active()) {
         hide_button(0);
         hide_button(1);

@@ -198,6 +198,7 @@ void wake_queue_notify_camera_woke_up(int camera_index);
 void ui_screen_main(void);
 
 // Multi-camera pairing and settings
+void ui_start_auto_pairing(int camera_index);
 void ui_start_pairing(int camera_index);
 void ui_pairing_add_discovered_camera(const char *name, const uint8_t *mac, int8_t rssi, uint32_t device_id);
 void ui_pairing_update_discovered_camera_name(const char *name, const uint8_t *mac);

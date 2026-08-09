@@ -52,6 +52,12 @@
 #include "driver/gpio.h"
 #include "freertos/queue.h"
 #include "esp_lvgl_port.h"
+#ifdef CONFIG_BOARD_ESP32C6_SUPERMINI
+#undef lvgl_port_lock
+#undef lvgl_port_unlock
+#define lvgl_port_lock(x) (true)
+#define lvgl_port_unlock()
+#endif
 #include "ui_layout.h"
 
 /* Logging tag for ESP_LOG functions */
@@ -184,7 +190,7 @@ typedef struct {
 static int g_pairing_active_camera_index = 0;  // Which slot we're pairing (0, 1, 2)
 static discovered_camera_t g_discovered_cameras[MAX_DISCOVERED_CAMERAS] = {0};
 static int g_discovered_camera_count = 0;
-static bool g_pairing_scan_active = false;
+bool g_pairing_scan_active = false;
 
 /* Settings screen state (slot index used by ui_switch_screen) */
 static int g_settings_active_camera_index = 0;
@@ -1506,6 +1512,84 @@ void ui_cycle_camera_selection(void) {
     g_ui_state.display_needs_update = true;
 }
 
+static void auto_pair_task(void *pvParameters) {
+    int camera_index = (int)pvParameters;
+    
+    g_discovered_camera_count = 0;
+    memset(g_discovered_cameras, 0, sizeof(g_discovered_cameras));
+    g_pairing_scan_active = true;
+    
+    ESP_LOGI(TAG, "Stopping any active scans before pairing...");
+    ble_stop_scan();
+    vTaskDelay(pdMS_TO_TICKS(100)); // Give NimBLE a moment to cancel
+    
+    ESP_LOGI(TAG, "Starting BLE scanning for auto-pairing on slot %d", camera_index);
+    esp_err_t ret = ble_start_scan(SCAN_MODE_PAIRING, camera_index, 30000);
+    if (ret != ESP_OK) {
+        ESP_LOGE(TAG, "Failed to start BLE scanning");
+        g_pairing_scan_active = false;
+        vTaskDelete(NULL);
+        return;
+    }
+    
+    // Wait for a camera to be discovered (up to 30s)
+    int timeout = 0;
+    while (g_discovered_camera_count == 0 && timeout < 30) {
+        vTaskDelay(pdMS_TO_TICKS(1000));
+        timeout++;
+    }
+    
+    ble_stop_scan();
+    g_pairing_scan_active = false;
+    
+    if (g_discovered_camera_count > 0) {
+        ESP_LOGI(TAG, "Auto-pairing with %s", g_discovered_cameras[0].name);
+        camera_state_t *cam = &g_camera_states[camera_index];
+        cam->is_paired = true;
+        strncpy(cam->camera_name, g_discovered_cameras[0].name, sizeof(cam->camera_name) - 1);
+        cam->camera_name[sizeof(cam->camera_name) - 1] = '\0';
+        memcpy(cam->camera_mac, g_discovered_cameras[0].mac, 6);
+        cam->device_id = g_discovered_cameras[0].device_id;
+        cam->connection_state = CAM_STATE_PAIRED_DISCONNECTED;
+        cam->camera_reserved = camera_index;
+        
+        save_all_cameras_to_nvs();
+        
+        if (camera_index == 0) {
+            g_stored_camera.is_paired = cam->is_paired;
+            strncpy(g_stored_camera.camera_name, cam->camera_name, sizeof(g_stored_camera.camera_name));
+            memcpy(g_stored_camera.camera_mac, cam->camera_mac, 6);
+            g_stored_camera.device_id = cam->device_id;
+            g_stored_camera.camera_reserved = cam->camera_reserved;
+        }
+        
+        ui_perform_complete_reconnection(camera_index, false, 1);
+    } else {
+        ESP_LOGW(TAG, "Auto-pairing failed: no cameras found");
+    }
+    
+    vTaskDelete(NULL);
+}
+
+void ui_start_auto_pairing(int camera_index) {
+    if (camera_index < 0 || camera_index >= NUM_CAMERAS) {
+        return;
+    }
+    
+    // Prevent spawning multiple tasks if already pairing
+    if (g_pairing_scan_active) {
+        ESP_LOGI(TAG, "Pairing already active, ignoring request");
+        return;
+    }
+    
+    // Stop any existing boot scans that might interfere
+    if (connect_logic_is_boot_scan_active()) {
+        connect_logic_stop_boot_scan_and_connect_found();
+    }
+    
+    xTaskCreate(auto_pair_task, "auto_pair_task", 8192, (void *)camera_index, 5, NULL);
+}
+
 /**
  * @brief Start pairing mode for a camera slot
  */
@@ -1975,6 +2059,7 @@ void ui_update_display(void) {
         return;
     }
 
+#ifndef CONFIG_BOARD_ESP32C6_SUPERMINI
     lvgl_port_lock(0);
 
     switch (g_ui_state.current_screen) {
@@ -2003,8 +2088,10 @@ void ui_update_display(void) {
         }
     }
 
-    g_ui_state.display_needs_update = false;
     lvgl_port_unlock();
+#endif
+
+    g_ui_state.display_needs_update = false;
 }
 
 static bool is_camera_sleep_candidate(int slot) {

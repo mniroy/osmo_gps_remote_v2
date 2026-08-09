@@ -96,17 +96,14 @@ static void create_button(btn_widget_t *b, int btn_idx,
         lv_obj_set_pos(b->container,
                        L->submenu_btns.col_x,
                        L->submenu_btns.col_btn_y[btn_idx]);
-        lv_obj_set_size(b->container, 27, L->submenu_btns.col_btn_h[btn_idx]);
+        lv_obj_set_size(b->container, 32, L->submenu_btns.col_btn_h[btn_idx]);
     } else {
         lv_obj_set_pos(b->container, L->btn.x[btn_idx], L->btn.y);
         lv_obj_set_size(b->container, L->btn.w, L->btn.h);
     }
 
-    lv_color_t bg = L->btn_style.compact
-                    ? L->btn_style.bg_color[btn_idx]
-                    : ui_clr_black();
-    lv_obj_set_style_bg_color(b->container, bg, 0);
-    lv_obj_set_style_bg_opa(b->container, LV_OPA_COVER, 0);
+    lv_obj_set_style_bg_color(b->container, ui_clr_black(), 0);
+    lv_obj_set_style_bg_opa(b->container, LV_OPA_TRANSP, 0);
     lv_obj_set_style_pad_all(b->container, 0, 0);
     lv_obj_set_scrollbar_mode(b->container, LV_SCROLLBAR_MODE_OFF);
     lv_obj_clear_flag(b->container, LV_OBJ_FLAG_SCROLLABLE);
@@ -114,16 +111,21 @@ static void create_button(btn_widget_t *b, int btn_idx,
     b->icon = lv_image_create(b->container);
     lv_obj_set_pos(b->icon, L->btn_style.icon_ofs_x, L->btn_style.icon_ofs_y);
     lv_image_set_src(b->icon, ico);
-    ui_style_img_recolor(b->icon, L->btn_style.compact ? ui_clr_black() : ui_clr_white());
-
-    /* Rotate Button B (next_icon) 90° CW to point downward on all targets. */
-    if (btn_idx == 1) {
-        lv_image_set_pivot(b->icon, 12, 12);
-        lv_image_set_rotation(b->icon, 900);
+    ui_style_img_recolor(b->icon, ui_clr_white());
+    if (L->screen_w <= 128) {
+        lv_obj_add_flag(b->icon, LV_OBJ_FLAG_HIDDEN);
     }
 
-    if (!L->btn_style.compact) {
-        b->label = lv_label_create(b->container);
+    b->label = lv_label_create(b->container);
+    if (L->screen_w <= 128) {
+        lv_obj_set_pos(b->label, 0, 2);
+        lv_obj_set_width(b->label, 32);
+        lv_obj_set_style_text_align(b->label, LV_TEXT_ALIGN_CENTER, 0);
+        lv_obj_set_style_text_color(b->label, ui_clr_white(), 0);
+        lv_obj_set_style_text_font(b->label, L->font_small, 0);
+        const char *short_lbl = (btn_idx == 0) ? "PAIR" : (btn_idx == 1) ? "NEXT" : "BACK";
+        lv_label_set_text(b->label, short_lbl);
+    } else if (!L->btn_style.compact) {
         lv_obj_set_pos(b->label, L->btn.label_ofs_x, L->btn.label_ofs_y);
         lv_obj_set_style_text_color(b->label, ui_clr_white(), 0);
         lv_obj_set_style_text_font(b->label, L->font_body, 0);

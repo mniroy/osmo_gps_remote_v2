@@ -31,7 +31,7 @@ if(CONFIG_BOARD_M5STACK_BASIC_V27)
 elseif(CONFIG_BOARD_WAVESHARE_S3_LCD19)
     list(APPEND SRCS "waveshare_s3_lcd19_hal.c")
 elseif(CONFIG_BOARD_ESP32C6_SUPERMINI)
-    list(APPEND SRCS "esp32c6_supermini_hal.c")
+    list(APPEND SRCS "esp32c6_supermini_hal.c" "ui_oled.c")
 endif()
 
 idf_component_register(SRCS ${SRCS}
