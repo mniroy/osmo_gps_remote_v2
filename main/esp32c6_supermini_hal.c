@@ -84,6 +84,9 @@ static void i2c_scan(void) {
     }
 }
 
+void esp32c6_supermini_display_sleep(void) {
+    oled_send_cmd(0xAE); // display off
+}
 
 /* Display init ------------------------------------------------------------- */
 int esp32c6_supermini_display_init(void) {

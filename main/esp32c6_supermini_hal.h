@@ -50,6 +50,7 @@ void esp32c6_supermini_display_set_brightness(uint8_t brightness);
 
 // Send a raw 1024-byte frame buffer directly to the OLED
 void esp32c6_supermini_display_flush(const uint8_t *buffer);
+void esp32c6_supermini_display_sleep(void);
 
 esp_lcd_panel_handle_t esp32c6_supermini_get_display_handle(void);
 void esp32c6_supermini_display_clear(uint16_t color);

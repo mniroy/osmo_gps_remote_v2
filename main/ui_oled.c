@@ -155,12 +155,14 @@ void ui_oled_update_display(void) {
              mode_buf[10] = '\0';
          } else {
              switch(g_camera_states[0].camera_mode) {
-                 case 0: strncpy(mode_buf, "PHOTO", 10); break;
+                 case 0: strncpy(mode_buf, "SLOW MO", 10); break;
                  case 1: strncpy(mode_buf, "VIDEO", 10); break;
-                 case 2: strncpy(mode_buf, "PLAY", 10); break;
-                 case 7: strncpy(mode_buf, "TIMELAPSE", 10); break;
+                 case 2: strncpy(mode_buf, "TIMELAPSE", 10); break;
+                 case 5: strncpy(mode_buf, "PHOTO", 10); break;
+                 case 10: strncpy(mode_buf, "HYPERLAPSE", 10); break;
                  default: snprintf(mode_buf, 11, "MODE %d", g_camera_states[0].camera_mode);
              }
+             mode_buf[10] = '\0'; // Ensure null termination
          }
          
          // Capitalize

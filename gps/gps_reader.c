@@ -161,6 +161,20 @@ esp_err_t gps_deinit(void) {
     return ESP_OK;
 }
 
+void gps_sleep(void) {
+    if (!g_gps_initialized) return;
+    ESP_LOGI(TAG, "Putting GPS to sleep (UBX-RXM-PMREQ backup mode)...");
+    const uint8_t ubx_sleep[] = { 
+        0xB5, 0x62, 0x02, 0x41, 0x08, 0x00, 
+        0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 
+        0x02, 0x00, 0x4D, 0x3B 
+    };
+    uart_write_bytes(GPS_UART_NUM, ubx_sleep, sizeof(ubx_sleep));
+    // Also send standard PMTK standby just in case it's an MTK module
+    const char *pmtk_sleep = "$PMTK161,0*28\r\n";
+    uart_write_bytes(GPS_UART_NUM, (const uint8_t*)pmtk_sleep, strlen(pmtk_sleep));
+}
+
 /**
  * @brief GPS parsing task
  * 
@@ -174,8 +188,28 @@ static void gps_task(void *pvParameters) {
 
     uint32_t total_bytes_received = 0;
     uint32_t last_uart_activity_log = 0;
+    bool pps_disabled = false;
+    uint32_t task_start_time = xTaskGetTickCount() * portTICK_PERIOD_MS;
     
     while (1) {
+        /* Disable PPS after 3 seconds to ensure GPS has booted */
+        if (!pps_disabled && (xTaskGetTickCount() * portTICK_PERIOD_MS - task_start_time > 3000)) {
+            ESP_LOGI(TAG, "Disabling GPS 1PPS LED (Delayed)...");
+            const uint8_t ubx_disable_pps[] = {
+                0xB5, 0x62, 0x06, 0x31, 0x20, 0x00, 
+                0x00, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 
+                0x40, 0x42, 0x0F, 0x00, 0x40, 0x42, 0x0F, 0x00, 
+                0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 
+                0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 
+                0x7A, 0x16
+            };
+            uart_write_bytes(GPS_UART_NUM, ubx_disable_pps, sizeof(ubx_disable_pps));
+
+            const char *pmtk_disable_pps = "$PMTK285,0,100*3C\r\n";
+            uart_write_bytes(GPS_UART_NUM, (const uint8_t*)pmtk_disable_pps, strlen(pmtk_disable_pps));
+            pps_disabled = true;
+        }
+
         /* Read available data from UART */
         uint8_t data[128];
         int len = uart_read_bytes(GPS_UART_NUM, data, sizeof(data) - 1, pdMS_TO_TICKS(100));

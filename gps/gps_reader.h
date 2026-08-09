@@ -80,6 +80,13 @@ esp_err_t gps_init(void);
 esp_err_t gps_deinit(void);
 
 /**
+ * @brief Put GPS module into sleep/backup mode
+ * 
+ * Sends UBX-RXM-PMREQ to put the module into backup mode.
+ */
+void gps_sleep(void);
+
+/**
  * @brief Check if GPS has a valid fix
  * 
  * @return true if GPS has valid fix, false otherwise

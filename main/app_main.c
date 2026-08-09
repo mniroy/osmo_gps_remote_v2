@@ -68,9 +68,37 @@
 #include "../log_config.h"
 #include "ui_oled.h"
 
+#include "esp_sleep.h"
+
+static void enter_deep_sleep(void) {
+    ESP_LOGI("MAIN", "Entering deep sleep...");
+    extern void gps_sleep(void);
+    gps_sleep();
+
+#ifdef CONFIG_BOARD_ESP32C6_SUPERMINI
+    extern void esp32c6_supermini_display_sleep(void);
+    esp32c6_supermini_display_sleep();
+#endif
+
+    // Turn off LED if applicable (M5Stack or others). C6 SuperMini has no active LED in this codebase.
+    // light_logic usually handles LED, but we can just let it sleep since power is cut or ESP enters deep sleep.
+    
+#ifdef CONFIG_BOARD_ESP32C6_SUPERMINI
+    // On ESP32-C6, only LP_IOs (GPIO 0-7) can wake from deep sleep.
+    // GPIO 0 and 1 are Top and Bottom buttons. Middle button (GPIO 20) cannot wake the device.
+    uint64_t mask = (1ULL << 0) | (1ULL << 1);
+    esp_err_t err = esp_deep_sleep_enable_gpio_wakeup(mask, ESP_GPIO_WAKEUP_GPIO_LOW);
+    if (err != ESP_OK) {
+        ESP_LOGE("MAIN", "Failed to enable deep sleep wakeup: %d", err);
+    }
+#endif
+
+    vTaskDelay(pdMS_TO_TICKS(100)); // allow UART/I2C to finish
+    esp_deep_sleep_start();
+}
+
 /* Forward declaration for GPS transmission task */
 static void gps_transmission_task(void *pvParameters);
-
 
 /**
  * @brief Main application entry point
@@ -117,6 +145,38 @@ void app_main(void) {
         return;
     }
     ESP_LOGI(TAG, "Hardware platform initialized");
+
+#ifdef CONFIG_BOARD_ESP32C6_SUPERMINI
+    if (esp_sleep_get_wakeup_cause() == ESP_SLEEP_WAKEUP_GPIO) {
+        ESP_LOGI(TAG, "Woke up from deep sleep via GPIO. Checking if button held for 2s...");
+        uint32_t boot_time = xTaskGetTickCount();
+        bool held = true;
+        int unpressed_count = 0;
+        
+        while(xTaskGetTickCount() - boot_time < pdMS_TO_TICKS(2000)) {
+            if (!HAL_BTN_A_PRESSED() && !HAL_BTN_B_PRESSED() && !HAL_BTN_C_PRESSED()) {
+                unpressed_count++;
+                if (unpressed_count > 4) { // tolerate up to 200ms of bounce
+                    held = false;
+                    break;
+                }
+            } else {
+                unpressed_count = 0;
+            }
+            vTaskDelay(pdMS_TO_TICKS(50));
+        }
+        
+        if (!held) {
+            ESP_LOGI(TAG, "Button released early. Going back to sleep.");
+            enter_deep_sleep();
+        }
+        ESP_LOGI(TAG, "Button held for 2s. Fully waking up!");
+        // Wait for release before continuing to prevent accidental trigger
+        while (HAL_BTN_A_PRESSED() || HAL_BTN_B_PRESSED() || HAL_BTN_C_PRESSED()) {
+            vTaskDelay(pdMS_TO_TICKS(50));
+        }
+    }
+#endif
 
     /* Initialize RGB LED light system
      * Sets up the WS2812 LED strip driver for status indication
@@ -256,6 +316,28 @@ void app_main(void) {
          * Process physical button presses with debouncing
          */
         
+        /* Deep Sleep Combo: Top (A) + Bottom (C) for 5 seconds */
+        if (HAL_BTN_A_PRESSED() && HAL_BTN_C_PRESSED()) {
+            uint32_t press_start = xTaskGetTickCount();
+            bool held = true;
+            while(xTaskGetTickCount() - press_start < pdMS_TO_TICKS(5000)) {
+                if (!HAL_BTN_A_PRESSED() || !HAL_BTN_C_PRESSED()) {
+                    held = false;
+                    break;
+                }
+                vTaskDelay(pdMS_TO_TICKS(50));
+            }
+            if (held) {
+                enter_deep_sleep();
+            }
+            // If released early, wait for release to avoid triggering individual buttons
+            while (HAL_BTN_A_PRESSED() || HAL_BTN_C_PRESSED()) {
+                vTaskDelay(pdMS_TO_TICKS(50));
+            }
+            vTaskDelay(pdMS_TO_TICKS(200));
+            continue; // Skip individual button checks this loop
+        }
+
         /* Button A: Screen-aware action
          * Main Screen: Shutter control (photo/video)
          * Pairing Screen: Select item
