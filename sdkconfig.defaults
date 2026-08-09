@@ -1,6 +1,4 @@
-# Configuration for M5Stack Basic V2.7 (ESP32)
-#
-CONFIG_IDF_TARGET="esp32"
+CONFIG_IDF_TARGET="esp32c6"
 
 # Bluetooth configuration (NimBLE stack)
 CONFIG_BT_ENABLED=y
@@ -16,47 +14,36 @@ CONFIG_BT_NIMBLE_ATT_PREFERRED_MTU=500
 CONFIG_BT_BLE_50_FEATURES_SUPPORTED=n
 CONFIG_BT_BLE_42_FEATURES_SUPPORTED=y
 
-# Disable NimBLE security to match original Bluedroid behavior (no encryption).
-# DJI cameras may withhold notifications if they detect the client supports
-# encryption but never initiates pairing.
+# Disable NimBLE security to match original Bluedroid behavior
 CONFIG_BT_NIMBLE_SECURITY_ENABLE=n
 CONFIG_BT_NIMBLE_SM_LEGACY=n
 CONFIG_BT_NIMBLE_SM_SC=n
 
-# Flash configuration for M5Stack Basic V2.7 (16MB Flash)
-CONFIG_ESPTOOLPY_FLASHSIZE_16MB=y
-CONFIG_ESPTOOLPY_FLASHSIZE="16MB"
+# Flash configuration for ESP32-C6 Super Mini (4MB Flash usually)
+CONFIG_ESPTOOLPY_FLASHSIZE_4MB=y
+CONFIG_ESPTOOLPY_FLASHSIZE="4MB"
 CONFIG_ESPTOOLPY_FLASHMODE_DIO=y
-CONFIG_ESPTOOLPY_FLASHFREQ_80M=y
-
-# CPU frequency
-CONFIG_ESP32_DEFAULT_CPU_FREQ_240=y
-CONFIG_ESP32_DEFAULT_CPU_FREQ_MHZ=240
 
 # FreeRTOS
 CONFIG_FREERTOS_HZ=1000
 CONFIG_FREERTOS_TIMER_TASK_STACK_DEPTH=4096
 CONFIG_ESP_MAIN_TASK_STACK_SIZE=8192
 
-# SPI Configuration for Display
-CONFIG_SPI_MASTER_ISR_IN_IRAM=y
-
-# UART Configuration for GPS
-CONFIG_UART_ISR_IN_IRAM=y
-
 # Power Management
 CONFIG_PM_ENABLE=y
 
-# Partition Table - Custom table with 2MB app partition for LVGL + boot logo
+# Partition Table - Custom table with 2MB app partition
 CONFIG_PARTITION_TABLE_CUSTOM=y
 CONFIG_PARTITION_TABLE_CUSTOM_FILENAME="partitions.csv"
 
 # LVGL core
 CONFIG_LV_COLOR_DEPTH_16=y
+CONFIG_LV_COLOR_DEPTH=16
+CONFIG_LV_COLOR_16_SWAP=n
 CONFIG_LV_DEF_REFR_PERIOD=33
 CONFIG_LV_DPI_DEF=130
 
-# Do NOT place LVGL code in IRAM -- ESP32 IRAM is tight with BLE stack
+# Do NOT place LVGL code in IRAM
 CONFIG_LV_ATTRIBUTE_FAST_MEM_USE_IRAM=n
 
 # Disable unused features to save RAM/flash
@@ -72,11 +59,10 @@ CONFIG_LV_FONT_MONTSERRAT_16=y
 CONFIG_LV_FONT_DEFAULT_MONTSERRAT_14=y
 
 # Board selector
-CONFIG_BOARD_M5STACK_BASIC_V27=y
+CONFIG_BOARD_ESP32C6_SUPERMINI=y
 
-# GPS configuration for M5Stack Basic v2.7
-CONFIG_GPS_UART_NUM=2
-CONFIG_GPS_UART_BAUD_RATE=115200
-CONFIG_GPS_UART_TX_PIN=17
-CONFIG_GPS_UART_RX_PIN=16
-
+# GPS configuration for ESP32-C6 Super Mini
+CONFIG_GPS_UART_NUM=1
+CONFIG_GPS_UART_BAUD_RATE=9600
+CONFIG_GPS_UART_TX_PIN=2
+CONFIG_GPS_UART_RX_PIN=3

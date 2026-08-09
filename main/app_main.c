@@ -44,8 +44,16 @@
   #define HAL_BTN_A_PRESSED()       waveshare_s3_lcd19_button_a_pressed()
   #define HAL_BTN_B_PRESSED()       waveshare_s3_lcd19_button_b_pressed()
   #define HAL_BTN_C_PRESSED()       waveshare_s3_lcd19_button_c_pressed()
+#elif defined(CONFIG_BOARD_ESP32C6_SUPERMINI)
+  #include "esp32c6_supermini_hal.h"
+  #define HAL_INIT()                esp32c6_supermini_init()
+  #define HAL_LVGL_INIT()           esp32c6_supermini_lvgl_init()
+  #define HAL_BACKLIGHT_ON()        esp32c6_supermini_backlight_on()
+  #define HAL_BTN_A_PRESSED()       esp32c6_supermini_button_a_pressed()
+  #define HAL_BTN_B_PRESSED()       esp32c6_supermini_button_b_pressed()
+  #define HAL_BTN_C_PRESSED()       esp32c6_supermini_button_c_pressed()
 #else
-  #error "No board target defined. Set CONFIG_BOARD_M5STACK_BASIC_V27 or CONFIG_BOARD_WAVESHARE_S3_LCD19."
+  #error "No board target defined. Set CONFIG_BOARD_M5STACK_BASIC_V27, CONFIG_BOARD_WAVESHARE_S3_LCD19, or CONFIG_BOARD_ESP32C6_SUPERMINI."
 #endif
 
 #include "ui.h"
@@ -498,11 +506,20 @@ static void gps_transmission_task(void *pvParameters) {
             last_log_time = current_time;
         }
 
-        /* Get current system time */
-        time_t now;
-        struct tm timeinfo;
-        time(&now);
-        localtime_r(&now, &timeinfo);
+        /* Use parsed GPS UTC date & time, applying timezone +8 offset as required by DJI protocol */
+        struct tm timeinfo = {0};
+        if (gps_data.has_time_date) {
+            timeinfo.tm_year = gps_data.year - 1900;
+            timeinfo.tm_mon  = gps_data.month - 1;
+            timeinfo.tm_mday = gps_data.day;
+            timeinfo.tm_hour = gps_data.hour;
+            timeinfo.tm_min  = gps_data.minute;
+            timeinfo.tm_sec  = gps_data.second;
+        } else {
+            time_t now;
+            time(&now);
+            localtime_r(&now, &timeinfo);
+        }
         
         /* Apply timezone +8 offset (DJI reference uses timezone +8) */
         int original_hour = timeinfo.tm_hour;

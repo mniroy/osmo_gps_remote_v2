@@ -18,6 +18,98 @@ static ui_layout_t s_layout;
 static bool s_initialized = false;
 
 /* ---------------------------------------------------------------------- */
+/* 128 x 64    (ESP32-C6 Super Mini / SSD1306)                            */
+/* ---------------------------------------------------------------------- */
+static void init_layout_128x64(ui_layout_t *L) {
+    L->screen_w = 128;
+    L->screen_h = 64;
+
+    L->font_small   = &lv_font_montserrat_12; // May need smaller font later
+    L->font_body    = &lv_font_montserrat_12;
+    L->font_heading = &lv_font_montserrat_12;
+    L->icon_size    = 16; // If we shrink icons, else 24
+
+    L->cam.count   = 1;
+    L->cam.x_start = 2;
+    L->cam.y       = 2;
+    L->cam.w       = 124;
+    L->cam.h       = 48;
+    L->cam.spacing = 128;
+
+    L->cam_detail.ind_x  = 1;    L->cam_detail.ind_y  = 1;
+    L->cam_detail.ind_w  = 122;  L->cam_detail.ind_h  = 2;
+
+    L->cam_detail.title_x = 3;  L->cam_detail.title_y = 5;
+    L->cam_detail.title_w = 40;
+
+    L->cam_detail.mode_icon_x = 0;   L->cam_detail.mode_icon_y = 0;
+    L->cam_detail.vmode_x = 0;  L->cam_detail.vmode_y = 0;
+    L->cam_detail.vmode_w = 0;
+    L->cam_detail.vmode_line_space = 0;
+
+    L->cam_detail.status_icon_x = 45;  L->cam_detail.status_icon_y = 5;
+
+    L->cam_detail.time_x = 80;  L->cam_detail.time_y = 5;
+    L->cam_detail.time_w = 40;
+
+    L->cam_detail.sd_icon_x = 3;   L->cam_detail.sd_icon_y = 25;
+    L->cam_detail.sd_text_x = 30;  L->cam_detail.sd_text_y = 28;
+
+    L->cam_detail.bat_icon_x = 65;  L->cam_detail.bat_icon_y = 25;
+    L->cam_detail.bat_text_x = 92;  L->cam_detail.bat_text_y = 28;
+
+    L->status.notif_x    = 2;   L->status.notif_y    = 52;
+    L->status.notif_w    = 80;
+    L->status.gps_icon_x = 85;  L->status.gps_icon_y = 50;
+    L->status.gps_text_x = 0;   L->status.gps_text_y = 0;
+    L->status.gps_fix_color   = lv_color_make(255, 255, 255);
+    L->status.gps_text_visible = false;
+
+    L->btn.y          = 52;
+    L->btn.w          = 0;
+    L->btn.h          = 0;
+    L->btn.x[0]       = 0;
+    L->btn.x[1]       = 0;
+    L->btn.x[2]       = 0;
+    L->btn.label_ofs_x = 0;
+    L->btn.label_ofs_y = 0;
+
+    L->btn_style.compact    = true;
+    L->btn_style.bg_color[0] = lv_color_black();
+    L->btn_style.bg_color[1] = lv_color_black();
+    L->btn_style.bg_color[2] = lv_color_black();
+    L->btn_style.icon_ofs_x = 0;
+    L->btn_style.icon_ofs_y = 0;
+    L->btn_style.icon_size  = 0;
+
+    L->submenu.base_x        = 2;
+    L->submenu.base_y        = 2;
+    L->submenu.w             = 124;
+    L->submenu.title_ofs_y   = 0;
+    L->submenu.entry_h       = 18;
+    L->submenu.entry_first_y = 0;
+    L->submenu.entry_spacing = 18;
+    L->submenu.indicator_w   = 2;
+    L->submenu.icon_ofs_x    = 4;
+    L->submenu.icon_ofs_y    = 2;
+    L->submenu.label_ofs_x   = 24;
+    L->submenu.label_ofs_y   = 2;
+    L->submenu.max_entries   = 3;
+    L->submenu.notif_x       = 2;
+    L->submenu.notif_y       = 52;
+    L->submenu.notif_w       = 124;
+
+    L->submenu_btns.column      = false;
+    L->submenu_btns.col_x       = 0;
+    L->submenu_btns.col_btn_y[0] = 0;  L->submenu_btns.col_btn_h[0] = 0;
+    L->submenu_btns.col_btn_y[1] = 0;  L->submenu_btns.col_btn_h[1] = 0;
+    L->submenu_btns.col_btn_y[2] = 0;  L->submenu_btns.col_btn_h[2] = 0;
+
+    L->mode.icon_ofs_y  = 10;
+    L->mode.label_ofs_y = 30;
+}
+
+/* ---------------------------------------------------------------------- */
 /* 320 x 240   (M5Stack Basic v2.7)                                       */
 /* ---------------------------------------------------------------------- */
 static void init_layout_320x240(ui_layout_t *L) {
@@ -332,8 +424,10 @@ void ui_layout_init(lv_display_t *disp) {
         init_layout_320x240(&s_layout);
     } else if (w >= 320 && h >= 170) {
         init_layout_320x170(&s_layout);
-    } else {
+    } else if (w >= 240 && h >= 135) {
         init_layout_240x135(&s_layout);
+    } else {
+        init_layout_128x64(&s_layout);
     }
 
     s_layout.screen_w = w;

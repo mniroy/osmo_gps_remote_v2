@@ -73,7 +73,7 @@ esp_err_t gps_init(void) {
         .parity = UART_PARITY_DISABLE,
         .stop_bits = UART_STOP_BITS_1,
         .flow_ctrl = UART_HW_FLOWCTRL_DISABLE,
-        .source_clk = UART_SCLK_APB,
+        .source_clk = UART_SCLK_DEFAULT,
     };
 
     /* Install UART driver */
@@ -444,21 +444,43 @@ static bool parse_gpgga_sentence(const char *sentence) {
  * @return true if sentence was successfully parsed
  */
 static bool parse_gprmc_sentence(const char *sentence) {
-    float speed_knots, course;
-    char status;
+    float raw_time = 0.0f;
+    char status = 'V';
+    float speed_knots = 0.0f, course = 0.0f;
+    int raw_date = 0;
 
-    /* Example: $GPRMC,123519,A,4807.038,N,01131.000,E,022.4,084.4,230394,003.1,W*6A */
-    int parsed = sscanf(sentence, "$GPRMC,%*f,%c,%*f,%*c,%*f,%*c,%f,%f,%*f,%*f,%*c",
-                       &status, &speed_knots, &course);
+    /* Example: $GPRMC,123519.00,A,4807.038,N,01131.000,E,022.4,084.4,230394,003.1,W*6A */
+    int parsed = sscanf(sentence, "%*[^,],%f,%c,%*f,%*c,%*f,%*c,%f,%f,%d",
+                        &raw_time, &status, &speed_knots, &course, &raw_date);
 
-    if (parsed >= 3 && status == 'A') {  /* 'A' = valid fix */
-        /* Convert speed from knots to m/s */
+    if (parsed >= 5 && status == 'A') {  /* 'A' = valid fix */
         float speed_ms = speed_knots * 0.514444f;
+
+        /* Extract time: raw_time is hhmmss.ss */
+        uint32_t itime = (uint32_t)raw_time;
+        uint8_t hour = (itime / 10000) % 24;
+        uint8_t minute = (itime / 100) % 60;
+        uint8_t second = itime % 60;
+
+        /* Extract date: raw_date is ddmmyy */
+        uint8_t day = (raw_date / 10000) % 32;
+        uint8_t month = (raw_date / 100) % 100;
+        uint8_t yy = raw_date % 100;
+        uint16_t year = (yy < 80) ? (2000 + yy) : (1900 + yy);
 
         /* Update GPS data with mutex protection */
         if (xSemaphoreTake(g_gps_mutex, portMAX_DELAY) == pdTRUE) {
             g_gps_data.speed = speed_ms;
             g_gps_data.course = course;
+            if (day >= 1 && day <= 31 && month >= 1 && month <= 12) {
+                g_gps_data.year = year;
+                g_gps_data.month = month;
+                g_gps_data.day = day;
+                g_gps_data.hour = hour;
+                g_gps_data.minute = minute;
+                g_gps_data.second = second;
+                g_gps_data.has_time_date = true;
+            }
             xSemaphoreGive(g_gps_mutex);
         }
 
@@ -925,7 +947,7 @@ uint32_t gps_auto_detect_baud_rate(void) {
             .parity = UART_PARITY_DISABLE,
             .stop_bits = UART_STOP_BITS_1,
             .flow_ctrl = UART_HW_FLOWCTRL_DISABLE,
-            .source_clk = UART_SCLK_APB,
+            .source_clk = UART_SCLK_DEFAULT,
         };
         
         esp_err_t ret = uart_param_config(GPS_UART_NUM, &uart_config);

@@ -30,9 +30,12 @@ if(CONFIG_BOARD_M5STACK_BASIC_V27)
     list(APPEND SRCS "m5stack_basic_v27_hal.c")
 elseif(CONFIG_BOARD_WAVESHARE_S3_LCD19)
     list(APPEND SRCS "waveshare_s3_lcd19_hal.c")
+elseif(CONFIG_BOARD_ESP32C6_SUPERMINI)
+    list(APPEND SRCS "esp32c6_supermini_hal.c")
 endif()
 
 idf_component_register(SRCS ${SRCS}
+                    REQUIRES esp_driver_uart
                     PRIV_REQUIRES bt nvs_flash esp_driver_gpio led_strip esp_driver_spi esp_lcd driver esp_lvgl_port
                     INCLUDE_DIRS "." "../utils/crc" "../protocol" "../ble" "../data" "../logic" "../gps" "../")
 
@@ -41,4 +44,6 @@ if(CONFIG_BOARD_M5STACK_BASIC_V27)
     target_compile_definitions(${COMPONENT_LIB} PUBLIC BOARD_M5STACK_BASIC_V27)
 elseif(CONFIG_BOARD_WAVESHARE_S3_LCD19)
     target_compile_definitions(${COMPONENT_LIB} PUBLIC BOARD_WAVESHARE_S3_LCD19)
+elseif(CONFIG_BOARD_ESP32C6_SUPERMINI)
+    target_compile_definitions(${COMPONENT_LIB} PUBLIC BOARD_ESP32C6_SUPERMINI)
 endif()

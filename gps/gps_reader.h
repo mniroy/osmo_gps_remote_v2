@@ -43,6 +43,13 @@ typedef struct {
     float pdop;             /* Position DOP (from GPGSA, 0.0 if unavailable) */
     uint8_t satellites_used; /* Number of satellites used for fix (from GPGSA, 0 if unavailable) */
     uint8_t fix_type;       /* Fix type: 0=No Fix, 1=2D, 2=3D (from GPGSA or inferred) */
+    uint16_t year;          /* UTC Year (e.g. 2026) */
+    uint8_t month;          /* UTC Month (1-12) */
+    uint8_t day;            /* UTC Day of month (1-31) */
+    uint8_t hour;           /* UTC Hour (0-23) */
+    uint8_t minute;         /* UTC Minute (0-59) */
+    uint8_t second;         /* UTC Second (0-59) */
+    bool has_time_date;     /* True if valid UTC date/time received from NMEA */
 } gps_data_t;
 
 /* GPS Module Configuration — values set via Kconfig (see main/Kconfig.projbuild) */

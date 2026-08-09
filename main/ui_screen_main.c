@@ -52,6 +52,7 @@ static cam_block_t  s_cam[NUM_CAMERAS];
 static lv_obj_t    *s_notification = NULL;
 static lv_obj_t    *s_gps_icon     = NULL;
 static lv_obj_t    *s_gps_text     = NULL;
+static lv_obj_t    *s_ver_label    = NULL;
 static btn_widget_t s_btn[3];
 
 /* ======================================================================
@@ -275,6 +276,16 @@ static void create_status_bar(void) {
     } else {
         s_gps_text = NULL;
     }
+
+    s_ver_label = lv_label_create(s_screen);
+    if (L->screen_w <= 128) {
+        lv_obj_set_pos(s_ver_label, 88, 50);
+    } else {
+        lv_obj_set_pos(s_ver_label, 2, 2);
+    }
+    lv_obj_set_style_text_color(s_ver_label, lv_color_make(140, 140, 140), 0);
+    lv_obj_set_style_text_font(s_ver_label, L->font_small, 0);
+    lv_label_set_text(s_ver_label, "v1.2.0");
 }
 
 /* ======================================================================
@@ -660,6 +671,7 @@ void ui_screen_main_destroy(void) {
         s_notification = NULL;
         s_gps_icon     = NULL;
         s_gps_text     = NULL;
+        s_ver_label    = NULL;
         ESP_LOGI(TAG, "Main screen destroyed");
     }
 }

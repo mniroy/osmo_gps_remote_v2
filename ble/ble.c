@@ -411,11 +411,13 @@ static int on_write_complete(uint16_t conn_handle,
     if (error->status != 0) {
         ESP_LOGE(TAG, "Write failed, conn_handle=%d attr_handle=0x%x status=%d",
                  conn_handle, attr ? attr->handle : 0, error->status);
-        ble_profile_t *profile = get_profile_by_conn_id(conn_handle);
-        if (profile) {
-            profile->connection_status.is_connected = false;
-            ESP_LOGW(TAG, "Camera %d: Marking as disconnected due to write failure",
-                     profile->camera_index);
+        if (error->status == BLE_HS_ENOTCONN || error->status == BLE_HS_EDISABLED) {
+            ble_profile_t *profile = get_profile_by_conn_id(conn_handle);
+            if (profile) {
+                profile->connection_status.is_connected = false;
+                ESP_LOGW(TAG, "Camera %d: Marking as disconnected due to fatal BLE write failure",
+                         profile->camera_index);
+            }
         }
     } else {
         ESP_LOGI(TAG, "Write complete, conn_handle=%d attr_handle=0x%x",

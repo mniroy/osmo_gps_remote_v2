@@ -924,7 +924,7 @@ static void load_stored_camera_info(void) {
  * @param show_messages Whether to show UI status messages
  * @return int 0 on success, -1 on failure
  */
-static int ui_perform_complete_reconnection(int camera_index, bool show_messages) {
+static int ui_perform_complete_reconnection(int camera_index, bool show_messages, uint8_t verify_mode) {
     if (camera_index < 0 || camera_index >= NUM_CAMERAS) {
         ESP_LOGE(TAG, "Invalid camera index: %d", camera_index);
         return -1;
@@ -935,7 +935,7 @@ static int ui_perform_complete_reconnection(int camera_index, bool show_messages
         return -1;
     }
     
-    ESP_LOGI(TAG, "Performing complete reconnection for camera %d", camera_index);
+    ESP_LOGI(TAG, "Performing complete reconnection for camera %d (verify_mode=%d)", camera_index, verify_mode);
     
     // Set connecting flag in connect_logic BEFORE UI update so connecting icon shows immediately
     connect_logic_set_slot_connecting(camera_index, true);
@@ -966,7 +966,7 @@ static int ui_perform_complete_reconnection(int camera_index, bool show_messages
     if (camera_index == 0) {
         load_stored_camera_info();
     }
-    g_verify_mode = 0;
+    g_verify_mode = verify_mode;
     
     /* Initiate BLE connection with slot reconnect scan mode */
     int res = connect_logic_ble_connect(camera_index, SCAN_MODE_SLOT_RECONNECT);
@@ -1323,7 +1323,7 @@ int ui_attempt_background_reconnection(void) {
                 g_stored_camera.camera_reserved = g_camera_states[0].camera_reserved;
             }
             
-            return ui_perform_complete_reconnection(i, false);  /* No UI messages */
+            return ui_perform_complete_reconnection(i, false, 0);  /* No UI messages, verify_mode=0 (reconnect) */
         }
     }
     
@@ -1674,7 +1674,7 @@ static void ui_handle_pairing_screen_button_a(void) {
 
             g_verify_mode = 1;
 
-            int connect_result = ui_perform_complete_reconnection(active_slot, true);
+            int connect_result = ui_perform_complete_reconnection(active_slot, true, 1);
 
             if (connect_result == 0) {
                 ESP_LOGI(TAG, "Pairing and connection successful for camera %d", active_slot);
@@ -1887,7 +1887,7 @@ static void ui_handle_settings_screen_button_a(void) {
                 vTaskDelay(pdMS_TO_TICKS(1000));
                 lvgl_port_lock(0);
 
-                int result = ui_perform_complete_reconnection(active_slot, true);
+                int result = ui_perform_complete_reconnection(active_slot, true, 0);
 
                 if (result == 0) {
                     ESP_LOGI(TAG, "Connection successful");
@@ -2054,7 +2054,7 @@ void ui_handle_button_a(void) {
         if (cam_idx >= 0 && cam_idx < NUM_CAMERAS &&
             g_camera_states[cam_idx].connection_state == CAM_STATE_CONNECTING &&
             !g_camera_states[cam_idx].is_connected) {
-            int result = ui_perform_complete_reconnection(cam_idx, true);
+            int result = ui_perform_complete_reconnection(cam_idx, true, 0);
             if (result == 0) {
                 ESP_LOGI(TAG, "Reconnection successful for camera %d", cam_idx);
             } else {
