@@ -1,0 +1,42 @@
+menu "Board Selection"
+
+    choice BOARD_TARGET
+        prompt "Target board"
+        default BOARD_ESP32C3_SUPERMINI
+
+        config BOARD_ESP32C3_SUPERMINI
+            bool "ESP32-C3 Super Mini (ESP32-C3)"
+    endchoice
+
+endmenu
+
+menu "GPS Configuration"
+
+    config GPS_UART_NUM
+        int "UART port number for GPS"
+        default 1
+        range 0 2
+        help
+            UART port number used for GPS communication.
+
+    config GPS_UART_BAUD_RATE
+        int "GPS UART baud rate"
+        default 9600
+        help
+            Baud rate for GPS UART communication.
+
+    config GPS_UART_TX_PIN
+        int "GPS UART TX GPIO pin"
+        default 3
+        range 0 21
+        help
+            GPIO number for GPS UART TX (ESP to GPS RX).
+
+    config GPS_UART_RX_PIN
+        int "GPS UART RX GPIO pin"
+        default 4
+        range 0 21
+        help
+            GPIO number for GPS UART RX (GPS TX to ESP).
+
+endmenu

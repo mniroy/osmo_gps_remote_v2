@@ -1,0 +1,10 @@
+# Build artifacts
+build/
+.pio/
+.vscode/
+.idea/
+sdkconfig
+sdkconfig.old
+*.bin
+*.elf
+*.map
