@@ -163,6 +163,7 @@ void ui_init(void);
 void ui_auto_connect_on_startup(void);
 void ui_initiate_boot_scan_connections(void);
 int ui_attempt_background_reconnection(void);
+int ui_perform_complete_reconnection(int camera_index, bool show_messages, uint8_t verify_mode);
 void ui_update_display(void);
 void ui_execute_main_screen_action(void);
 void ui_cycle_camera_selection(void);

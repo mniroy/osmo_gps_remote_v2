@@ -27,7 +27,7 @@
 // Button Pins
 #define ESP32C6_BTN_1_PIN        1  /* Top: Record/Shutter (BTN 1) */
 #define ESP32C6_BTN_2_PIN        20 /* Middle: Pairing (BTN 2) */
-#define ESP32C6_BTN_3_PIN        18 /* Bottom: QS/Mode (BTN 3) */
+#define ESP32C6_BTN_3_PIN        13 /* Bottom: QS/Mode (BTN 3) */
 
 /* Battery Voltage Divider Pin (1S LiPo) */
 #define ESP32C6_BATTERY_ADC_PIN  0  /* GPIO 0 (ADC1_CHANNEL_0) */

@@ -930,7 +930,7 @@ static void load_stored_camera_info(void) {
  * @param show_messages Whether to show UI status messages
  * @return int 0 on success, -1 on failure
  */
-static int ui_perform_complete_reconnection(int camera_index, bool show_messages, uint8_t verify_mode) {
+int ui_perform_complete_reconnection(int camera_index, bool show_messages, uint8_t verify_mode) {
     if (camera_index < 0 || camera_index >= NUM_CAMERAS) {
         ESP_LOGE(TAG, "Invalid camera index: %d", camera_index);
         return -1;

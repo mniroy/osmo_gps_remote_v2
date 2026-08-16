@@ -188,8 +188,10 @@ int esp32c6_supermini_display_init(void) {
 
 /* Buttons ------------------------------------------------------------------ */
 int esp32c6_supermini_buttons_init(void) {
-    // Free GPIO 1 (Button B) from UART0 TX
-    uart_set_pin(UART_NUM_0, 4, UART_PIN_NO_CHANGE, UART_PIN_NO_CHANGE, UART_PIN_NO_CHANGE);
+    // Reset pins to pure GPIO mode to disconnect any default peripheral routing (e.g. JTAG / SPI)
+    gpio_reset_pin((gpio_num_t)ESP32C6_BTN_1_PIN);
+    gpio_reset_pin((gpio_num_t)ESP32C6_BTN_2_PIN);
+    gpio_reset_pin((gpio_num_t)ESP32C6_BTN_3_PIN);
 
     gpio_config_t io_conf = {
         .intr_type    = GPIO_INTR_DISABLE,
@@ -197,8 +199,8 @@ int esp32c6_supermini_buttons_init(void) {
         .pin_bit_mask = (1ULL << ESP32C6_BTN_1_PIN) |
                         (1ULL << ESP32C6_BTN_2_PIN) |
                         (1ULL << ESP32C6_BTN_3_PIN),
-        .pull_up_en   = 1,
-        .pull_down_en = 0,
+        .pull_up_en   = GPIO_PULLUP_ENABLE,
+        .pull_down_en = GPIO_PULLDOWN_DISABLE,
     };
     gpio_config(&io_conf);
     return ESP_OK;

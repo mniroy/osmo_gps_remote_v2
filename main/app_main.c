@@ -358,22 +358,29 @@ void app_main(void) {
             vTaskDelay(pdMS_TO_TICKS(200));
         }
 
-        /* Button B: Screen-aware navigation
-         * Main Screen: Cycle camera selection (0 → 1 → 2 → All)
-         * Pairing Screen: Cycle item selection
-         * Settings Screen: Cycle item selection
-         */
+        /* Button B: Screen-aware navigation or Reconnect / Re-pair */
         if (HAL_BTN_B_PRESSED()) {
             ESP_LOGI(TAG, "Button B pressed");
-#ifndef CONFIG_BOARD_ESP32C6_SUPERMINI
-            ui_handle_button_b();
-#else
-            ui_oled_handle_button_b();
-#endif
-            
-            /* Wait for button release to prevent multiple triggers */
+            uint32_t press_start = xTaskGetTickCount();
+            bool is_long_press = false;
             while (HAL_BTN_B_PRESSED()) {
+                if (xTaskGetTickCount() - press_start >= pdMS_TO_TICKS(2000)) {
+                    is_long_press = true;
+                }
                 vTaskDelay(pdMS_TO_TICKS(50));
+            }
+
+            if (is_long_press && !command_logic_slot_is_connected(0)) {
+                ESP_LOGI(TAG, "Button B long pressed (>2s) - Force fresh auto-pairing on Slot 0");
+                g_camera_states[0].is_paired = false;
+                save_all_cameras_to_nvs();
+                ui_start_auto_pairing(0);
+            } else {
+#ifndef CONFIG_BOARD_ESP32C6_SUPERMINI
+                ui_handle_button_b();
+#else
+                ui_oled_handle_button_b();
+#endif
             }
             vTaskDelay(pdMS_TO_TICKS(200));
         }
@@ -465,6 +472,24 @@ void app_main(void) {
         if (gps_check_timer >= 500) {
             gps_check_timer = 0;
             ui_check_gps_update();
+        }
+
+        /*
+         * PERIODIC AUTO-RECONNECT CHECK
+         * Attempt background reconnection every 5 seconds if camera is paired but disconnected
+         */
+        static uint32_t auto_reconnect_timer = 0;
+        auto_reconnect_timer += 50;
+        if (auto_reconnect_timer >= 5000) {
+            auto_reconnect_timer = 0;
+            if (g_camera_states[0].is_paired && !g_camera_states[0].is_connected) {
+                extern int connect_logic_get_state(void);
+                if (connect_logic_get_state() == 0 /* BLE_IDLE */) {
+                    ESP_LOGI(TAG, "Periodic auto-reconnect attempt for paired camera 0...");
+                    extern int ui_perform_complete_reconnection(int camera_index, bool show_messages, uint8_t verify_mode);
+                    ui_perform_complete_reconnection(0, false, 0);
+                }
+            }
         }
 
         /*

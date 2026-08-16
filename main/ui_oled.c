@@ -250,15 +250,14 @@ void ui_oled_handle_button_b(void) {
         return;
     }
 
-    ESP_LOGI(TAG, "OLED BTN B: Force Auto-Pairing on Slot 0");
-    g_btn_b_press_count++;
-    
-    // Clear pairing for slot 0 to force a fresh pair
-    g_camera_states[0].is_paired = false;
-    save_all_cameras_to_nvs();
-    
-    // Start pairing
-    ui_start_auto_pairing(0);
+    if (g_camera_states[0].is_paired) {
+        ESP_LOGI(TAG, "OLED BTN B: Camera 0 is paired but disconnected. Initiating reconnection...");
+        extern int ui_perform_complete_reconnection(int camera_index, bool show_messages, uint8_t verify_mode);
+        ui_perform_complete_reconnection(0, false, 0);
+    } else {
+        ESP_LOGI(TAG, "OLED BTN B: Camera 0 not paired. Starting Auto-Pairing...");
+        ui_start_auto_pairing(0);
+    }
 }
 
 void ui_oled_handle_button_c(void) {
