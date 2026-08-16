@@ -112,11 +112,20 @@ static void oled_draw_battery(int x, int y) {
     }
 
     // Text label next to icon
-    char bat_str[12];
+    bool charging = esp32c6_supermini_is_charging();
+    char bat_str[16];
     if (g_oled_info_page == 1) {
-        snprintf(bat_str, sizeof(bat_str), "%u.%uV", (unsigned)(mv / 1000), (unsigned)((mv % 1000) / 100));
+        if (charging) {
+            snprintf(bat_str, sizeof(bat_str), "%u.%uV CHG", (unsigned)(mv / 1000), (unsigned)((mv % 1000) / 100));
+        } else {
+            snprintf(bat_str, sizeof(bat_str), "%u.%uV", (unsigned)(mv / 1000), (unsigned)((mv % 1000) / 100));
+        }
     } else {
-        snprintf(bat_str, sizeof(bat_str), "%u%%", pct);
+        if (charging) {
+            snprintf(bat_str, sizeof(bat_str), "%u%% CHG", pct);
+        } else {
+            snprintf(bat_str, sizeof(bat_str), "%u%%", pct);
+        }
     }
     oled_draw_string(x + 13, y, bat_str);
 }

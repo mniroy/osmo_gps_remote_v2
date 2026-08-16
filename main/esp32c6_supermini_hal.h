@@ -48,6 +48,7 @@ int esp32c6_supermini_battery_init(void);
 
 uint16_t esp32c6_supermini_get_battery_mv(void);
 uint8_t esp32c6_supermini_get_battery_percentage(void);
+bool esp32c6_supermini_is_charging(void);
 
 bool esp32c6_supermini_button_a_pressed(void);
 bool esp32c6_supermini_button_b_pressed(void);

@@ -294,6 +294,12 @@ uint8_t esp32c6_supermini_get_battery_percentage(void) {
     return (uint8_t)pct;
 }
 
+bool esp32c6_supermini_is_charging(void) {
+    uint16_t mv = esp32c6_supermini_get_battery_mv();
+    // When 1S LiPo is charged via USB charger circuit, battery rail voltage elevates to >= 4220mV
+    return (mv >= 4220);
+}
+
 /* Full init ---------------------------------------------------------------- */
 int esp32c6_supermini_init(void) {
     esp32c6_supermini_power_init();
