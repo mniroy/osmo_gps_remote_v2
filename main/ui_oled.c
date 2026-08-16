@@ -84,6 +84,43 @@ void ui_oled_init(void) {
 
 int g_oled_info_page = 0;
 
+static void oled_draw_battery(int x, int y) {
+    uint8_t pct = esp32c6_supermini_get_battery_percentage();
+    uint16_t mv = esp32c6_supermini_get_battery_mv();
+    
+    // Battery icon body (width 10, height 7)
+    for (int i = 0; i < 10; i++) {
+        oled_draw_pixel(x + i, y, true);
+        oled_draw_pixel(x + i, y + 6, true);
+    }
+    for (int j = 0; j <= 6; j++) {
+        oled_draw_pixel(x, y + j, true);
+        oled_draw_pixel(x + 9, y + j, true);
+    }
+    // Terminal nub
+    oled_draw_pixel(x + 10, y + 2, true);
+    oled_draw_pixel(x + 10, y + 3, true);
+    oled_draw_pixel(x + 10, y + 4, true);
+
+    // Inner fill (up to 7 bars)
+    int fill_width = (pct * 7) / 100;
+    if (fill_width > 7) fill_width = 7;
+    for (int i = 0; i < fill_width; i++) {
+        for (int j = 1; j <= 5; j++) {
+            oled_draw_pixel(x + 1 + i, y + j, true);
+        }
+    }
+
+    // Text label next to icon
+    char bat_str[12];
+    if (g_oled_info_page == 1) {
+        snprintf(bat_str, sizeof(bat_str), "%u.%uV", (unsigned)(mv / 1000), (unsigned)((mv % 1000) / 100));
+    } else {
+        snprintf(bat_str, sizeof(bat_str), "%u%%", pct);
+    }
+    oled_draw_string(x + 13, y, bat_str);
+}
+
 void ui_oled_update_display(void) {
     oled_clear_buffer();
 
@@ -125,17 +162,20 @@ void ui_oled_update_display(void) {
         if (rt == 0xFFFFFFFF || rt == 0) {
             snprintf(status_buf, sizeof(status_buf), "SD: --");
         } else {
-            snprintf(status_buf, sizeof(status_buf), "SD: %lum", (unsigned long)(rt / 60));
+            snprintf(status_buf, sizeof(status_buf), "SD:%lum", (unsigned long)(rt / 60));
         }
     } else {
         gps_data_t gps_info;
         if (gps_get_data(&gps_info) == ESP_OK && gps_info.has_fix) {
-            snprintf(status_buf, sizeof(status_buf), "GPS: %d", gps_info.satellite_count);
+            snprintf(status_buf, sizeof(status_buf), "GPS:%d", gps_info.satellite_count);
         } else {
-            snprintf(status_buf, sizeof(status_buf), "GPS: NO");
+            snprintf(status_buf, sizeof(status_buf), "GPS:NO");
         }
     }
     oled_draw_string(0, 0, status_buf);
+
+    // Battery level indicator
+    oled_draw_battery(48, 0);
 
     extern bool g_pairing_scan_active;
 

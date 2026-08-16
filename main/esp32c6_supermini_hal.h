@@ -27,7 +27,10 @@
 // Button Pins
 #define ESP32C6_BTN_1_PIN        1  /* Top: Record/Shutter (BTN 1) */
 #define ESP32C6_BTN_2_PIN        20 /* Middle: Pairing (BTN 2) */
-#define ESP32C6_BTN_3_PIN        0  /* Bottom: QS/Mode (BTN 3) */
+#define ESP32C6_BTN_3_PIN        18 /* Bottom: QS/Mode (BTN 3) */
+
+/* Battery Voltage Divider Pin (1S LiPo) */
+#define ESP32C6_BATTERY_ADC_PIN  0  /* GPIO 0 (ADC1_CHANNEL_0) */
 
 /* Display resolution */
 #define ESP32C6_LCD_H_RES        128
@@ -41,6 +44,10 @@ int esp32c6_supermini_init(void);
 int esp32c6_supermini_power_init(void);
 int esp32c6_supermini_display_init(void);
 int esp32c6_supermini_buttons_init(void);
+int esp32c6_supermini_battery_init(void);
+
+uint16_t esp32c6_supermini_get_battery_mv(void);
+uint8_t esp32c6_supermini_get_battery_percentage(void);
 
 bool esp32c6_supermini_button_a_pressed(void);
 bool esp32c6_supermini_button_b_pressed(void);

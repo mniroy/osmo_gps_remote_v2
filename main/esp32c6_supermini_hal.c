@@ -7,6 +7,9 @@
 #include "esp_log.h"
 #include "driver/gpio.h"
 #include "driver/i2c.h"
+#include "esp_adc/adc_oneshot.h"
+#include "esp_adc/adc_cali.h"
+#include "esp_adc/adc_cali_scheme.h"
 #include "led_strip.h"
 #include "esp_lvgl_port.h"
 #include "freertos/FreeRTOS.h"
@@ -16,6 +19,9 @@
 #define TAG "ESP32C6_HAL"
 
 static led_strip_handle_t led_strip;
+static adc_oneshot_unit_handle_t s_adc_handle = NULL;
+static adc_cali_handle_t s_adc_cali_handle = NULL;
+static bool s_adc_cali_enabled = false;
 
 /* I2C low-level ------------------------------------------------------------ */
 
@@ -201,11 +207,99 @@ bool esp32c6_supermini_button_c_pressed(void) {
     return gpio_get_level((gpio_num_t)ESP32C6_BTN_3_PIN) == 0;
 }
 
+/* Battery ADC -------------------------------------------------------------- */
+int esp32c6_supermini_battery_init(void) {
+    if (s_adc_handle != NULL) return ESP_OK;
+
+    ESP_LOGI(TAG, "Initializing battery ADC on GPIO %d (ADC1_CH0)", ESP32C6_BATTERY_ADC_PIN);
+
+    adc_oneshot_unit_init_cfg_t init_config = {
+        .unit_id = ADC_UNIT_1,
+        .clk_src = 0,
+    };
+    esp_err_t ret = adc_oneshot_new_unit(&init_config, &s_adc_handle);
+    if (ret != ESP_OK) {
+        ESP_LOGE(TAG, "Failed to init ADC1 unit: %s", esp_err_to_name(ret));
+        return ret;
+    }
+
+    adc_oneshot_chan_cfg_t config = {
+        .bitwidth = ADC_BITWIDTH_DEFAULT,
+        .atten = ADC_ATTEN_DB_12,
+    };
+    ret = adc_oneshot_config_channel(s_adc_handle, ADC_CHANNEL_0, &config);
+    if (ret != ESP_OK) {
+        ESP_LOGE(TAG, "Failed to config ADC1 CH0: %s", esp_err_to_name(ret));
+        return ret;
+    }
+
+#if CONFIG_ADC_CALI_CLIENT_SCHEME_CURVE_FITTING_SUPPORTED
+    adc_cali_curve_fitting_config_t cali_config = {
+        .unit_id = ADC_UNIT_1,
+        .chan = ADC_CHANNEL_0,
+        .atten = ADC_ATTEN_DB_12,
+        .bitwidth = ADC_BITWIDTH_DEFAULT,
+    };
+    if (adc_cali_create_scheme_curve_fitting(&cali_config, &s_adc_cali_handle) == ESP_OK) {
+        s_adc_cali_enabled = true;
+        ESP_LOGI(TAG, "ADC curve fitting calibration enabled");
+    }
+#endif
+
+    return ESP_OK;
+}
+
+uint16_t esp32c6_supermini_get_battery_mv(void) {
+    if (s_adc_handle == NULL) {
+        esp32c6_supermini_battery_init();
+    }
+    if (s_adc_handle == NULL) return 0;
+
+    const int num_samples = 16;
+    uint32_t sum_raw = 0;
+    int valid_samples = 0;
+    for (int i = 0; i < num_samples; i++) {
+        int raw = 0;
+        if (adc_oneshot_read(s_adc_handle, ADC_CHANNEL_0, &raw) == ESP_OK) {
+            sum_raw += raw;
+            valid_samples++;
+        }
+    }
+    if (valid_samples == 0) return 0;
+    int avg_raw = sum_raw / valid_samples;
+
+    int voltage_pin_mv = 0;
+    if (s_adc_cali_enabled && s_adc_cali_handle) {
+        adc_cali_raw_to_voltage(s_adc_cali_handle, avg_raw, &voltage_pin_mv);
+    } else {
+        // Fallback for 12-bit ADC with 12dB attenuation (~3300mV max)
+        voltage_pin_mv = (avg_raw * 3300) / 4095;
+    }
+
+    // 100K + 100K voltage divider yields 2:1 reduction ratio (V_bat = V_pin * 2)
+    uint16_t battery_mv = (uint16_t)(voltage_pin_mv * 2);
+    return battery_mv;
+}
+
+uint8_t esp32c6_supermini_get_battery_percentage(void) {
+    uint16_t mv = esp32c6_supermini_get_battery_mv();
+    if (mv == 0) return 0;
+
+    // 1S LiPo voltage mapping: 4200mV (100%) to 3300mV (0%)
+    if (mv >= 4200) return 100;
+    if (mv <= 3300) return 0;
+
+    // Linear mapping between 3300mV and 4200mV
+    uint32_t pct = (uint32_t)(mv - 3300) * 100 / (4200 - 3300);
+    return (uint8_t)pct;
+}
+
 /* Full init ---------------------------------------------------------------- */
 int esp32c6_supermini_init(void) {
     esp32c6_supermini_power_init();
     esp32c6_supermini_display_init();
     esp32c6_supermini_buttons_init();
+    esp32c6_supermini_battery_init();
 
     led_strip_config_t strip_cfg = {
         .strip_gpio_num   = ESP32C6_LED_DIN_PIN,

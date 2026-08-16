@@ -85,8 +85,8 @@ static void enter_deep_sleep(void) {
     
 #ifdef CONFIG_BOARD_ESP32C6_SUPERMINI
     // On ESP32-C6, only LP_IOs (GPIO 0-7) can wake from deep sleep.
-    // GPIO 0 and 1 are Top and Bottom buttons. Middle button (GPIO 20) cannot wake the device.
-    uint64_t mask = (1ULL << 0) | (1ULL << 1);
+    // GPIO 1 (ESP32C6_BTN_1_PIN) is used for wakeup. GPIO 0 is now used for battery ADC.
+    uint64_t mask = (1ULL << ESP32C6_BTN_1_PIN);
     esp_err_t err = esp_deep_sleep_enable_gpio_wakeup(mask, ESP_GPIO_WAKEUP_GPIO_LOW);
     if (err != ESP_OK) {
         ESP_LOGE("MAIN", "Failed to enable deep sleep wakeup: %d", err);

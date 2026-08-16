@@ -36,7 +36,7 @@ endif()
 
 idf_component_register(SRCS ${SRCS}
                     REQUIRES esp_driver_uart
-                    PRIV_REQUIRES bt nvs_flash esp_driver_gpio led_strip esp_driver_spi esp_lcd driver esp_lvgl_port
+                    PRIV_REQUIRES bt nvs_flash esp_driver_gpio led_strip esp_driver_spi esp_lcd driver esp_lvgl_port esp_adc
                     INCLUDE_DIRS "." "../utils/crc" "../protocol" "../ble" "../data" "../logic" "../gps" "../")
 
 # Board compile-time define — driven by Kconfig
