@@ -87,6 +87,7 @@ int g_oled_info_page = 0;
 static void oled_draw_battery(int x, int y) {
     uint8_t pct = esp32c6_supermini_get_battery_percentage();
     uint16_t mv = esp32c6_supermini_get_battery_mv();
+    bool charging = esp32c6_supermini_is_charging();
     
     // Battery icon body (width 10, height 7)
     for (int i = 0; i < 10; i++) {
@@ -102,30 +103,27 @@ static void oled_draw_battery(int x, int y) {
     oled_draw_pixel(x + 10, y + 3, true);
     oled_draw_pixel(x + 10, y + 4, true);
 
-    // Inner fill (up to 7 bars)
-    int fill_width = (pct * 7) / 100;
-    if (fill_width > 7) fill_width = 7;
+    // Inner fill logic (animating bars 0..7 when charging)
+    int fill_width = 0;
+    if (charging) {
+        fill_width = (xTaskGetTickCount() / pdMS_TO_TICKS(200)) % 8;
+    } else {
+        fill_width = (pct * 7) / 100;
+        if (fill_width > 7) fill_width = 7;
+    }
+
     for (int i = 0; i < fill_width; i++) {
         for (int j = 1; j <= 5; j++) {
             oled_draw_pixel(x + 1 + i, y + j, true);
         }
     }
 
-    // Text label next to icon
-    bool charging = esp32c6_supermini_is_charging();
+    // Text label next to icon (clean voltage/percentage without text suffix)
     char bat_str[16];
     if (g_oled_info_page == 1) {
-        if (charging) {
-            snprintf(bat_str, sizeof(bat_str), "%u.%uV CHG", (unsigned)(mv / 1000), (unsigned)((mv % 1000) / 100));
-        } else {
-            snprintf(bat_str, sizeof(bat_str), "%u.%uV", (unsigned)(mv / 1000), (unsigned)((mv % 1000) / 100));
-        }
+        snprintf(bat_str, sizeof(bat_str), "%u.%uV", (unsigned)(mv / 1000), (unsigned)((mv % 1000) / 100));
     } else {
-        if (charging) {
-            snprintf(bat_str, sizeof(bat_str), "%u%% CHG", pct);
-        } else {
-            snprintf(bat_str, sizeof(bat_str), "%u%%", pct);
-        }
+        snprintf(bat_str, sizeof(bat_str), "%u%%", pct);
     }
     oled_draw_string(x + 13, y, bat_str);
 }
@@ -183,8 +181,8 @@ void ui_oled_update_display(void) {
     }
     oled_draw_string(0, 0, status_buf);
 
-    // Battery level indicator
-    oled_draw_battery(48, 0);
+    // Battery level indicator (positioned at x=38 to leave room for CHG label)
+    oled_draw_battery(38, 0);
 
     extern bool g_pairing_scan_active;
 

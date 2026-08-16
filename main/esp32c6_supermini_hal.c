@@ -7,6 +7,8 @@
 #include "esp_log.h"
 #include "driver/gpio.h"
 #include "driver/i2c.h"
+#include "driver/usb_serial_jtag.h"
+#include "hal/usb_serial_jtag_ll.h"
 #include "esp_adc/adc_oneshot.h"
 #include "esp_adc/adc_cali.h"
 #include "esp_adc/adc_cali_scheme.h"
@@ -62,6 +64,11 @@ static void oled_send_data(const uint8_t *data, size_t len) {
 /* Power -------------------------------------------------------------------- */
 int esp32c6_supermini_power_init(void) {
     ESP_LOGI(TAG, "Power init");
+    usb_serial_jtag_driver_config_t cfg = USB_SERIAL_JTAG_DRIVER_CONFIG_DEFAULT();
+    esp_err_t ret = usb_serial_jtag_driver_install(&cfg);
+    if (ret == ESP_OK) {
+        ESP_LOGI(TAG, "USB Serial JTAG driver installed");
+    }
     return ESP_OK;
 }
 
@@ -233,7 +240,17 @@ int esp32c6_supermini_battery_init(void) {
         return ret;
     }
 
-#if CONFIG_ADC_CALI_CLIENT_SCHEME_CURVE_FITTING_SUPPORTED
+#if CONFIG_ADC_CALI_CLIENT_SCHEME_LINE_FITTING_SUPPORTED
+    adc_cali_line_fitting_config_t cali_config = {
+        .unit_id = ADC_UNIT_1,
+        .atten = ADC_ATTEN_DB_12,
+        .bitwidth = ADC_BITWIDTH_DEFAULT,
+    };
+    if (adc_cali_create_scheme_line_fitting(&cali_config, &s_adc_cali_handle) == ESP_OK) {
+        s_adc_cali_enabled = true;
+        ESP_LOGI(TAG, "ADC line fitting calibration enabled");
+    }
+#elif CONFIG_ADC_CALI_CLIENT_SCHEME_CURVE_FITTING_SUPPORTED
     adc_cali_curve_fitting_config_t cali_config = {
         .unit_id = ADC_UNIT_1,
         .chan = ADC_CHANNEL_0,
@@ -260,7 +277,8 @@ uint16_t esp32c6_supermini_get_battery_mv(void) {
     int valid_samples = 0;
     for (int i = 0; i < num_samples; i++) {
         int raw = 0;
-        if (adc_oneshot_read(s_adc_handle, ADC_CHANNEL_0, &raw) == ESP_OK) {
+        esp_err_t err = adc_oneshot_read(s_adc_handle, ADC_CHANNEL_0, &raw);
+        if (err == ESP_OK) {
             sum_raw += raw;
             valid_samples++;
         }
@@ -278,6 +296,14 @@ uint16_t esp32c6_supermini_get_battery_mv(void) {
 
     // 100K + 100K voltage divider yields 2:1 reduction ratio (V_bat = V_pin * 2)
     uint16_t battery_mv = (uint16_t)(voltage_pin_mv * 2);
+
+    static uint32_t last_log_tick = 0;
+    uint32_t now = xTaskGetTickCount();
+    if (now - last_log_tick > pdMS_TO_TICKS(3000)) {
+        last_log_tick = now;
+        ESP_LOGI(TAG, "Battery ADC - Raw: %d, Pin: %dmV, Bat: %dmV", avg_raw, voltage_pin_mv, battery_mv);
+    }
+
     return battery_mv;
 }
 
@@ -285,19 +311,38 @@ uint8_t esp32c6_supermini_get_battery_percentage(void) {
     uint16_t mv = esp32c6_supermini_get_battery_mv();
     if (mv == 0) return 0;
 
-    // 1S LiPo voltage mapping: 4200mV (100%) to 3300mV (0%)
+    // 1S LiPo voltage mapping: 4200mV (100%) to 3000mV (0%)
     if (mv >= 4200) return 100;
-    if (mv <= 3300) return 0;
+    if (mv <= 3000) return 0;
 
-    // Linear mapping between 3300mV and 4200mV
-    uint32_t pct = (uint32_t)(mv - 3300) * 100 / (4200 - 3300);
+    // Linear mapping between 3000mV (0%) and 4200mV (100%)
+    uint32_t pct = (uint32_t)(mv - 3000) * 100 / (4200 - 3000);
     return (uint8_t)pct;
 }
 
 bool esp32c6_supermini_is_charging(void) {
+    bool is_sof = (usb_serial_jtag_ll_get_intraw_mask() & USB_SERIAL_JTAG_INTR_SOF) != 0;
+    bool is_conn = usb_serial_jtag_is_connected();
     uint16_t mv = esp32c6_supermini_get_battery_mv();
-    // When 1S LiPo is charged via USB charger circuit, battery rail voltage elevates to >= 4220mV
-    return (mv >= 4220);
+
+    static uint32_t last_log = 0;
+    uint32_t now = xTaskGetTickCount();
+    if (now - last_log > pdMS_TO_TICKS(3000)) {
+        last_log = now;
+        ESP_LOGI(TAG, "Charging check - SOF: %d, DriverConn: %d, Bat: %dmV", is_sof, is_conn, mv);
+    }
+
+    if (is_sof) {
+        usb_serial_jtag_ll_clr_intsts_mask(USB_SERIAL_JTAG_INTR_SOF);
+        return true;
+    }
+    if (is_conn) {
+        return true;
+    }
+    if (mv >= 4150) {
+        return true;
+    }
+    return false;
 }
 
 /* Full init ---------------------------------------------------------------- */
